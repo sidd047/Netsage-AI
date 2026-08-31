@@ -1,0 +1,90 @@
+case_id,symptom,topology_note,concept_tag,severity,show_outputs,expected_fault
+NET-001,PC1 cannot reach Server1 in VLAN 30.,PC1 -> SW1 (trunk) -> R1 (router-on-a-stick) -> Server1 in VLAN30.,VLAN,High,"GigabitEthernet0/0.10 is up, line protocol is up
+GigabitEthernet0/0.30 is administratively down, line protocol is down",Sub-interface Gi0/0.30 is administratively shut down.
+NET-002,"PC2 in VLAN20 cannot ping PC3, also in VLAN20, on a different switch.","SW1 (PC2, VLAN20) -- trunk -- SW2 (PC3, VLAN20).",VLAN,Medium,"SW1# show interfaces trunk
+Port Vlans allowed on trunk
+Fa0/1 1-19,21-1005
+SW2# show interfaces trunk
+Fa0/1 1-1005",VLAN 20 is pruned/not allowed on SW1's trunk allowed-VLAN list.
+NET-003,New PC plugged into Fa0/5 gets no connectivity to VLAN10 resources.,Fa0/5 is an access port meant for VLAN10.,VLAN,Medium,"SW1# show interfaces fa0/5 switchport
+Administrative Mode: static access
+Access Mode VLAN: 1 (default)",Port Fa0/5 is still assigned to default VLAN1 instead of VLAN10.
+NET-004,Inter-VLAN routing works for VLAN10 and VLAN20 but not VLAN99 (management).,"L3 switch with SVIs for VLAN10, VLAN20, VLAN99.",VLAN,Low,"interface Vlan99
+ Vlan99 is down, line protocol is down
+ no ip address",SVI Vlan99 has no IP address configured and is down.
+NET-005,"Two PCs in the same VLAN on different switches cannot see each other, ping times out.",SW1 -- SW2 link carries VLAN10 traffic.,VLAN,High,"SW1# show vlan brief
+10 Sales active Fa0/1
+SW2# show vlan brief
+(VLAN 10 missing from output)",VLAN 10 does not exist in the VLAN database on SW2.
+NET-006,PC1 has a valid IP but cannot reach any network outside its own subnet.,"PC1: 192.168.10.5/24, Gateway configured as 192.168.1.1.",Gateway,High,"PC1> ipconfig
+IP: 192.168.10.5  Mask: 255.255.255.0  Gateway: 192.168.1.1",Default gateway 192.168.1.1 is not in the same subnet as the PC (192.168.10.0/24).
+NET-007,PC2 can ping other devices in its own VLAN but not the internet.,"PC2 in VLAN20, R1 sub-interface Gi0/0.20 is the intended gateway.",Gateway,Medium,"PC2> ipconfig
+Gateway: 0.0.0.0",No default gateway configured on PC2.
+NET-008,Server1 unreachable from remote VLAN even though local VLAN devices reach it fine.,Server1 static IP 192.168.30.10/24.,Gateway,Medium,"Server1> ipconfig
+Gateway: 192.168.30.254 (SVI is 192.168.30.1)",Server1's configured gateway (.254) does not match the actual router/SVI address (.1).
+NET-009,Laptop on VLAN40 (guest) cannot reach any other VLAN.,R1 has sub-interface Gi0/1.40 for VLAN40.,Gateway,Low,"interface GigabitEthernet0/1.40
+ encapsulation dot1Q 40
+ ip address 192.168.40.1 255.255.255.0 (no shutdown present, up/up)",Gateway itself is fine; issue traced to PC static gateway mismatch (see evidence for exact IP typo).
+NET-010,PC3 shows an Automatic Private IP Address (169.254.x.x) and no connectivity.,"PC3 set to obtain IP automatically, DHCP server is R1.",DHCP,High,"R1# show ip dhcp pool
+Pool VLAN10 not found
+R1# show run | section dhcp
+(no ip dhcp pool VLAN10 block present)",DHCP pool for VLAN10 is missing/not configured on R1.
+NET-011,PCs in VLAN20 get IP addresses from the wrong subnet (192.168.10.x instead of 192.168.20.x).,"R1 has two DHCP pools, VLAN10 and VLAN20.",DHCP,Medium,"ip dhcp pool VLAN20
+ network 192.168.10.0 255.255.255.0",DHCP pool VLAN20 is configured with the VLAN10 network by mistake.
+NET-012,"Only the first 5 PCs on VLAN30 get an IP address, the rest fail.",DHCP pool VLAN30 covers 192.168.30.0/28 (small range).,DHCP,Medium,"ip dhcp pool VLAN30
+ network 192.168.30.0 255.255.255.240",Subnet mask /28 gives too small a DHCP address pool (only 14 usable hosts) for the VLAN.
+NET-013,PC gets an IP address but the DNS server field is blank.,DHCP pool VLAN10 configured.,DHCP,Low,"ip dhcp pool VLAN10
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ (no dns-server line)",dns-server option missing from the DHCP pool configuration.
+NET-014,PC can ping Server1 by IP (192.168.50.10) but 'ping server1.netsage.local' fails.,Server1 also runs the DNS service on this topology.,DNS,Medium,"PC> nslookup server1.netsage.local
+DNS request timed out.",DNS server IP is unreachable or DNS service is not started on Server1.
+NET-015,"Name resolution works for server1 but not for server2, both on the same DNS server.",DNS server hosts A records for server1 and server2.,DNS,Low,"DNS Service records:
+server1.netsage.local -> 192.168.50.10
+(server2 record absent)",A record for server2.netsage.local is missing on the DNS server.
+NET-016,Every PC in the lab resolves names to the wrong server after a recent change.,PCs point to DNS at 192.168.50.10.,DNS,Medium,"PC> ipconfig
+DNS Server: 192.168.50.20",DHCP pool is now handing out the wrong DNS server IP (.20 instead of .10).
+NET-017,PCs on VLAN10 (connected to R1) cannot reach PCs on VLAN20 (connected to R2).,"R1 and R2 connected via a serial link, static routing used.",Routing,High,"R1# show ip route
+(no route to 192.168.20.0/24 present)",Missing static route on R1 toward the 192.168.20.0/24 network via R2.
+NET-018,OSPF neighbors between R1 and R2 never form (state stuck at INIT/EXSTART).,Both routers in OSPF area 0 on a shared link.,Routing,High,"R1# show ip ospf interface brief
+Process ID 1, Area 0, MTU 1500
+R2# show ip ospf interface brief
+Process ID 1, Area 0, MTU 1400",MTU mismatch between R1 (1500) and R2 (1400) is blocking the OSPF adjacency at EXSTART.
+NET-019,Static route was added but traffic to 192.168.40.0/24 still fails.,R1 needs a route to 192.168.40.0/24 via next-hop 10.0.0.2.,Routing,Medium,"R1# show run | include ip route
+ip route 192.168.40.0 255.255.255.0 10.0.0.20",Next-hop IP typo: route points to 10.0.0.20 instead of the correct 10.0.0.2.
+NET-020,RIP is configured but R2 does not learn any routes from R1.,Both routers running RIPv2.,Routing,Medium,"R1# show ip protocols
+Network 192.168.10.0
+(network 10.0.0.0 not advertised)",The transit network (10.0.0.0) between R1 and R2 is not included in the RIP 'network' statement.
+NET-021,Default route exists but internet-bound traffic from VLAN10 is still dropped.,R1 default route points toward the ISP-facing interface.,Routing,High,"R1# show ip interface brief
+GigabitEthernet0/2  unassigned  YES  NVRAM  administratively down  down",The WAN-facing interface Gi0/2 used by the default route is administratively down.
+NET-022,PC1 (192.168.10.5) cannot reach Server1 (192.168.30.10) even though routing is fine.,An ACL is applied inbound on R1's Gi0/0.30 sub-interface.,ACL,High,"R1# show access-lists
+Extended IP access list BLOCK_SALES
+ 10 deny ip 192.168.10.0 0.0.0.255 any
+ 20 permit ip any any",ACL BLOCK_SALES explicitly denies the 192.168.10.0/24 subnet before the final permit.
+NET-023,Telnet to R2 from the admin VLAN is refused despite correct password.,ACL 10 restricts VTY access.,ACL,Medium,"R2# show run | section vty
+access-class 10 in
+R2# show access-lists 10
+10 permit 192.168.99.10",VTY access-class 10 only permits a single host (192.168.99.10); the admin PC's actual IP is not in the list.
+NET-024,"Web traffic (HTTP) to Server1 works, but HTTPS traffic is silently dropped.",Extended ACL applied outbound toward Server1.,ACL,Medium,"R1# show access-lists
+10 permit tcp any host 192.168.30.10 eq 80
+20 deny ip any any",ACL permits only TCP port 80 (HTTP); port 443 (HTTPS) is not permitted and hits the implicit/explicit deny.
+NET-025,"ACL was configured to block only VLAN10 from reaching Server1, but VLAN20 is also blocked.",Standard ACL applied instead of extended.,ACL,Low,"R1# show access-lists
+Standard IP access list 1
+ 10 deny 192.168.10.0 0.0.0.255
+ 20 deny any","A standard ACL (matches source only) with a trailing 'deny any' blocks all other traffic too, including VLAN20."
+NET-026,Internal PCs cannot browse the internet even though the ISP link is up.,R1 configured for PAT (NAT overload) toward the ISP.,NAT,High,"R1# show run | include ip nat
+(no 'ip nat inside' / 'ip nat outside' interface commands present)",NAT is defined (access-list + pool) but not actually applied to the inside/outside interfaces.
+NET-027,NAT overload is applied but PCs still cannot reach the internet.,R1 uses 'ip nat inside source list 1 interface Gi0/2 overload'.,NAT,Medium,"R1# show ip nat translations
+(no translations shown after ping to 8.8.8.8)
+R1# show access-lists 1
+Standard IP access list 1
+ 10 deny 192.168.10.0 0.0.0.255",ACL 1 used by the NAT statement denies the source network instead of permitting it.
+NET-028,"Server1 needs to be reachable from the internet on port 80, but external users get connection refused.",Static NAT / port-forward expected on R1 for Server1.,NAT,Medium,"R1# show run | include ip nat inside source static
+(no static NAT entry for 192.168.30.10 found)",Static NAT (port-forward) entry for Server1's port 80 was never configured on R1.
+NET-029,Laptop cannot see the lab Wi-Fi SSID 'NetSage-Lab' at all.,WRT300N access point serving VLAN10 wirelessly.,Wireless,Medium,"AP config:
+SSID Broadcast: Disabled
+SSID: NetSage-Lab","SSID broadcast is disabled on the access point, so the network is hidden."
+NET-030,"Laptop sees the SSID and connects, but has no IP address and no internet.",AP bridges wireless clients onto VLAN10 where DHCP is available.,Wireless,Low,"AP config:
+Security Mode: WPA2-PSK
+Passphrase: ********
+Laptop status: Associated, Authentication: Failed","Wrong WPA2 passphrase entered on the laptop, so it never fully associates to pull a DHCP lease."

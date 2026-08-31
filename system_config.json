@@ -1,0 +1,8 @@
+{
+  "model": "claude-sonnet-4-6",
+  "groq_model": "openai/gpt-oss-20b",
+  "max_tokens": 2000,
+  "confidence_threshold_auto_flag": 0.6,
+  "cases_file": "data/cases.csv",
+  "audit_log_file": "docs/model_audit_log.md"
+}
